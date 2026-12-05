@@ -13,7 +13,7 @@ const eur = v => v == null || isNaN(v) ? "–" : zahl.format(v) + " €";
 const betrag = s => { const n = parseFloat(String(s || "").replace(/\s/g, "").replace("€", "").replace(",", ".")); return isNaN(n) ? null : Math.round(n * 100) / 100; };
 const DIESES_JAHR = new Date().getFullYear();
 const TEST = new URLSearchParams(location.search).has("test");
-const VERSION = "1.17 (20.11.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
+const VERSION = "1.18 (05.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
 
 // Pokémon- und Hot-Wheels-App laufen beide unter christoph8530-commits.github.io und teilen sich damit den Gerätespeicher.
 // Darum hat hier jeder Name die Vorsilbe „hw-“ (auch die Zwischenspeicher), sonst überschreiben sich die Apps gegenseitig.
@@ -284,6 +284,8 @@ function sammlung() {
 const PREMIUM = /Boulevard|Car Culture|Premium|Pop Culture|Team Transport|Fast & Furious Premium|Elite 64|RLC/i;
 const PACKUNG = /\d+-Pack|Pack$|Set$|Multipack|Gift Pack/i;
 const stueckVon = l => l.reduce((a, e) => a + e.anzahl, 0);
+const nrBereich = l => { const nr = l.map(e => nrZahl(e.m)).filter(n => n < 999), f = n => "#" + String(n).padStart(3, "0");
+  return !nr.length ? "" : Math.min(...nr) === Math.max(...nr) ? f(nr[0]) : `${f(Math.min(...nr))}–${f(Math.max(...nr))}`; };
 function boxPlan() {
   const inv = inventar().liste, gross = OPT.box || 30;
   const mainlineJahr = e => e.m && !e.m.x ? e.m.jahr : null;
@@ -298,7 +300,7 @@ function boxPlan() {
     const neueBox = () => { box = { titel, faecher: [], stueck: 0 }; boxen.push(box); };
     for (const f of faecher) {
       const n = stueckVon(f.autos);
-      if (!box || (box.stueck + n > gross && box.stueck > 0 && !f.oben)) neueBox();
+      if (!box || (box.stueck + n > gross && box.stueck > 0)) neueBox();
       box.faecher.push(f); box.stueck += n;
     }
     const meine = boxen.slice(boxen.length - (boxen.filter(b => b.titel === titel).length));
@@ -308,8 +310,10 @@ function boxPlan() {
     const autos = inv.filter(e => mainlineJahr(e) === j), serien = new Map();
     for (const e of autos) { if (!serien.has(e.m.s)) serien.set(e.m.s, []); serien.get(e.m.s).push(e); }
     const faecher = [...serien].sort((a, b) => IDX.serien[a[0]].ab - IDX.serien[b[0]].ab)
-      .map(([si, l]) => ({ name: IDX.serien[si].name, autos: l.sort(sortNr) }));
-    verteile(`${j} Mainline`, faecher, b => { const nr = b.faecher.flatMap(f => f.autos.map(e => nrZahl(e.m))).filter(n => n < 999); return nr.length ? `#${String(Math.min(...nr)).padStart(3, "0")}–#${String(Math.max(...nr)).padStart(3, "0")}` : ""; });
+      .map(([si, l]) => ({ name: `${IDX.serien[si].name} ${j}`, autos: l.sort(sortNr), bereich: nrBereich(l) }));
+    // Kisten-Etikett: erste bis letzte Serie (Nummernbereiche würden sich überschneiden, weil Serien zusammenbleiben)
+    const ohneJahr = f => f.name.replace(/\s+\d{4}$/, "");
+    verteile(`${j} Mainline`, faecher, b => b.faecher.length > 1 ? `${ohneJahr(b.faecher[0])} bis ${ohneJahr(b.faecher.at(-1))}` : ohneJahr(b.faecher[0]));
   }
   const rest = inv.filter(e => !eigeneJahre.includes(mainlineJahr(e)));
   if (rest.length) {
@@ -317,27 +321,28 @@ function boxPlan() {
     for (const e of rest) {
       const s = e.m && IDX.serien[e.m.s];
       const art = !e.m ? 3 : PACKUNG.test(s.name) ? 4 : PREMIUM.test(s.name) ? 2 : e.m.x ? 0 : 1;   // 0 Sonderserien, 1 ältere Mainline, 2 Premium, 3 eigene, 4 Packungen
-      const k = art === 1 ? `j${e.m.jahr}` : art === 3 ? "frei" : art === 4 ? "pack" : `s${e.m.s}`;
-      const name = art === 1 ? `${e.m.jahr} Mainline` : art === 3 ? "Eigene Einträge" : art === 4 ? "Packungen – liegend oben drauf" : `${s.name} ${e.m.jahr}`;
+      const k = art === 3 ? "frei" : art === 4 ? "pack" : `s${e.m.s}`;   // ein Sack je Serie, auch bei nur einem Auto
+      const name = art === 3 ? "Eigene Einträge" : art === 4 ? "Packungen – flach oben drauf" : `${s.name} ${e.m.jahr}`;
       if (!gruppen.has(k)) gruppen.set(k, { name, autos: [], art, jahr: e.m?.jahr || 0, oben: art === 4 });
       gruppen.get(k).autos.push(e);
     }
     const faecher = [...gruppen.values()].sort((a, b) => a.art - b.art || b.jahr - a.jahr || a.name.localeCompare(b.name));
-    faecher.forEach(f => f.autos.sort(sortNr));   // ältere Mainline ohne eigene Box: einfach nach Sammler-Nr.
+    faecher.forEach(f => { f.autos.sort(sortNr); if (f.art === 1) f.bereich = nrBereich(f.autos); });
     verteile("Sonderserien & Ältere", faecher);
   }
-  boxen.forEach((b, i) => { b.nr = i + 1; b.titel = `Box ${i + 1} · ${b.titel}`; for (const f of b.faecher) for (const e of f.autos) ort.set(e.key, { box: b, fach: f }); });
+  boxen.forEach((b, i) => { b.nr = i + 1; b.titel = `Kiste ${i + 1} · ${b.titel}`; for (const f of b.faecher) for (const e of f.autos) ort.set(e.key, { box: b, fach: f }); });
   return { boxen, ort, gross };
 }
 function lagerortHtml(key) {
   const o = boxPlan().ort.get(key);
-  return o ? `<div class="lagerort">📦 <strong>${esc(o.box.titel)}</strong> · Trennkarte <strong>${esc(o.fach.name)}</strong></div>` : "";
+  return o ? `<div class="lagerort">📦 <strong>${esc(o.box.titel)}</strong> · ${o.fach.oben ? "flach oben drauf (Packung)" : `👜 Sack <strong>${esc(o.fach.name)}</strong>`}</div>` : "";
 }
 function zeigeBoxPlan() {
   const { boxen, gross } = boxPlan();
-  $("bx-info").textContent = `${boxen.length} ${boxen.length === 1 ? "Box" : "Boxen"} à ca. ${gross} Autos (änderbar in den Einstellungen). Karten stehend auf der langen Kante, jede zweite umdrehen. Auto antippen: Details.`;
+  const saecke = boxen.reduce((a, b) => a + b.faecher.filter(f => !f.oben).length, 0);
+  $("bx-info").textContent = `${boxen.length} ${boxen.length === 1 ? "Kiste" : "Kisten"} à ca. ${gross} Autos (änderbar in den Einstellungen), ${saecke} Säcke – ein Sack je Serie. Säcke nicht zu voll machen, Karten darin stehend. Packungen liegen flach oben in der Kiste. Auto antippen: Details.`;
   $("bx-boxen").innerHTML = boxen.map(b => `<section class="box"><header><h3>📦 ${esc(b.titel)}</h3><span class="muted">${b.bereich ? esc(b.bereich) + " · " : ""}${b.stueck} / ${gross}</span></header>
-    ${b.faecher.map(f => `<div class="fach"><span class="fach-name">${esc(f.name)} <span class="muted">· ${stueckVon(f.autos)}</span></span>
+    ${b.faecher.map(f => `<div class="fach"><span class="fach-name">${f.oben ? "📚" : "👜"} ${esc(f.name)}${f.bereich ? ` <span class="muted">${esc(f.bereich)}</span>` : ""} <span class="muted">· ${stueckVon(f.autos)}</span></span>
       ${f.autos.map(e => `<button type="button" class="auto" ${e.m ? `data-modell="${esc(e.m.id)}"` : `data-frei="${esc(e.key)}"`}>${e.m?.nr ? `<span class="mono">#${esc(e.m.nr)}</span> ` : e.m?.snr ? `<span class="mono">${e.m.snr}/${IDX.serien[e.m.s].gesamt}</span> ` : ""}${esc(e.name)}${e.m?.farbe ? ` <span class="muted">· ${esc(e.m.farbe)}</span>` : ""}${e.anzahl > 1 ? ` ×${e.anzahl}` : ""}${e.lose && !e.verpackt ? " <span class=\"muted\">· lose</span>" : ""}</button>`).join("")}</div>`).join("")}</section>`).join("")
     || `<div class="leer">Noch keine Autos erfasst.</div>`;
   if (!$("dlg-box").open) $("dlg-box").showModal();
@@ -857,7 +862,7 @@ $("form-neu").addEventListener("submit", async ev => {
     merkeStand(); alles();
     $("dlg-neu").close();
     const ort = boxPlan().ort.get(eintrag.modell ? (modellVon(eintrag)?.id || eintrag.modell) : "frei|" + norm(eintrag.name));
-    toast(ort ? `Gespeichert${neue.length > 1 ? ` (${neue.length} Autos)` : ""} – kommt in ${ort.box.titel}, ${ort.fach.name}` : `Gespeichert: ${titel}`);
+    toast(ort ? `Gespeichert${neue.length > 1 ? ` (${neue.length} Autos)` : ""} – ${ort.fach.oben ? `flach oben in ${ort.box.titel}` : `Sack „${ort.fach.name}“ in ${ort.box.titel.split(" · ")[0]}`}` : `Gespeichert: ${titel}`);
   } catch (e) {
     meldung.textContent = e?.code === "zeit" ? "GitHub hat nicht geantwortet (Verbindung zu langsam?). Bitte nochmal auf Speichern tippen."
       : e?.code === "offline" ? "Keine Internetverbindung – bitte später nochmal speichern."
