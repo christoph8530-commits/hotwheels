@@ -143,6 +143,7 @@ const SCHEMA_WAHL = { type: "OBJECT", properties: {
   sicher: { type: "BOOLEAN" } }, required: ["wahl", "sicher"] };
 
 const jahrKurz = w => w.replace(/^(19|20)(\d\d)$/, "$2");   // „2018 Toyota 4Runner“ = „'18 Toyota 4Runner“
+const serienName = s => s.welle && s.name.endsWith(" " + s.welle) ? s.name.slice(0, -s.welle.length - 1) : s.name;
 const aehnlich = (a, b) => {   // Anteil gemeinsamer Wörter
   const x = new Set(norm(a).split(" ").filter(Boolean).map(jahrKurz)), y = new Set(norm(b).split(" ").filter(Boolean).map(jahrKurz));
   if (!x.size || !y.size) return 0;
@@ -178,10 +179,12 @@ export function zuordnen(r, index, hinweis = "") {
   for (const m of nachbarn) if (!name || aehnlich(name, m.name) >= 0.5) plus(m, 45);
   // Serie bzw. Packung: Gemini liest bei Multipacks oft nur den Packungsnamen („Hot Wheels RacerVerse Disney“)
   let serienTreffer = [], besteAehnl = 0;
-  for (const text of [r?.serie, r?.name].filter(t => t && norm(t).split(" ").length >= 2))
+  // Serienname auch aus einem Wort („Pantone“), der Autoname erst ab zwei Wörtern
+  for (const text of [r?.serie, r?.name].filter((t, i) => t && (i === 0 || norm(t).split(" ").length >= 2)))
     index.serien.forEach((s, i) => {
       // „Hammer Drop“ = „Car Culture: Hammer Drop“: auch den Teil nach dem Doppelpunkt vergleichen
-      const ohnePack = s.name.replace(/\s*\d+-Pack$/i, "");
+      // „Pantone Mix 2“: auf der Packung steht nur „Pantone“ – die Welle beim Vergleich weglassen
+      const ohnePack = serienName(s).replace(/\s*\d+-Pack$/i, "");
       const a = Math.max(aehnlich(text, ohnePack), aehnlich(text, ohnePack.split(":").pop()));
       if (a < 0.6 || a < besteAehnl) return;
       if (a > besteAehnl) { besteAehnl = a; serienTreffer = []; }
@@ -197,7 +200,7 @@ export function zuordnen(r, index, hinweis = "") {
     if (nameA < 0.5 && !punkte.has(m.id)) continue;
     plus(m, Math.round(nameA * 40));
     if (nr && m.nr === nr) plus(m, 20);
-    if (r?.serie && aehnlich(r.serie, index.serien[m.s].name) >= 0.5) plus(m, 15);
+    if (r?.serie && aehnlich(r.serie, serienName(index.serien[m.s])) >= 0.5) plus(m, 15);
     if (snr && m.snr === snr) plus(m, 8);
     if (r?.jahr && m.jahr === r.jahr) plus(m, 10);
     const marken = m.marken || [];
