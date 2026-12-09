@@ -13,7 +13,7 @@ const eur = v => v == null || isNaN(v) ? "–" : zahl.format(v) + " €";
 const betrag = s => { const n = parseFloat(String(s || "").replace(/\s/g, "").replace("€", "").replace(",", ".")); return isNaN(n) ? null : Math.round(n * 100) / 100; };
 const DIESES_JAHR = new Date().getFullYear();
 const TEST = new URLSearchParams(location.search).has("test");
-const VERSION = "1.19 (09.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
+const VERSION = "1.20 (09.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
 
 // Pokémon- und Hot-Wheels-App laufen beide unter christoph8530-commits.github.io und teilen sich damit den Gerätespeicher.
 // Darum hat hier jeder Name die Vorsilbe „hw-“ (auch die Zwischenspeicher), sonst überschreiben sich die Apps gegenseitig.
@@ -545,6 +545,7 @@ function zeigeModell(id) {
     <div>${m.jahr} · Sammler-Nr. <span class="mono">${esc(m.nr || "–")}</span>${m.toy ? ` · Toy-Nr. <span class="mono">${esc(m.toy)}</span>` : ""}</div>
     <div>Serie: <strong>${esc(s.name)}</strong> ${m.snr ? `<span class="mono">${m.snr}/${s.gesamt}</span>` : ""}</div>
     ${chips(m)}${m.zusatz ? `<div class="muted">${esc(m.zusatz)}</div>` : ""}
+    ${serienBlock(m)}
     ${e?.eintraege.some(z => z.bezahlt != null) ? `<div>Bezahlt: <strong class="num">${eur(e.eintraege.reduce((a, z) => a + (Number(z.bezahlt) || 0), 0))}</strong> für ${e.anzahl} Stück</div>` : ""}
     ${wertvoll(m) ? `<div class="besitz hat" style="font-size:0.92rem"><strong>Potenziell wertvoll</strong> – ${esc(wertGrund(m))}. Ein Blick auf die verkauften Angebote lohnt sich.</div>` : ""}
     ${e ? lagerortHtml(e.key) : ""}
@@ -593,14 +594,17 @@ function zeigeKandidaten(titel) {
     (kandidaten.length > 30 ? `<span class="muted">… und ${kandidaten.length - 30} weitere. Grenze die Suche ein, z. B. mit dem Jahr.</span>` : "");
 }
 function markiereKandidat() { document.querySelectorAll("[data-kandidat]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.kandidat === wahl || pack.includes(b.dataset.kandidat)))); }
-$("n-besitz").addEventListener("click", e => {
+// Knopf „Checkliste der Serie“ (beim Hinzufügen und in den Details): Sammlung auf diese Serie stellen, fehlende zeigen
+function zeigeCheckliste(e) {
   const b = e.target.closest("[data-checkliste]"); if (!b) return;
   const si = IDX.serien[Number(b.dataset.checkliste)];
-  $("dlg-neu").close();
+  for (const d of ["dlg-neu", "dlg-karte"]) if ($(d).open) $(d).close();
   $("suche").value = ""; $("s-jahr").value = String(si.jahr); fuelleSerien(); $("s-serie").value = String(si.i);
   $("s-doppelt").checked = false; $("s-wertvoll").checked = false; $("s-fehlend").checked = true; $("s-sort").value = "nr";
   alles(); zeigeTab("sammlung"); $("panel-sammlung").scrollIntoView({ block: "start" });
-});
+}
+$("n-besitz").addEventListener("click", zeigeCheckliste);
+$("k-info").addEventListener("click", zeigeCheckliste);
 $("n-kandidaten").addEventListener("click", e => { const b = e.target.closest("[data-kandidat]"); if (b) { waehle(b.dataset.kandidat); } });
 function waehle(id) {
   wahl = id; frei = false; $("n-frei").hidden = true;
