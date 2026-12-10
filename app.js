@@ -13,7 +13,7 @@ const eur = v => v == null || isNaN(v) ? "–" : zahl.format(v) + " €";
 const betrag = s => { const n = parseFloat(String(s || "").replace(/\s/g, "").replace("€", "").replace(",", ".")); return isNaN(n) ? null : Math.round(n * 100) / 100; };
 const DIESES_JAHR = new Date().getFullYear();
 const TEST = new URLSearchParams(location.search).has("test");
-const VERSION = "1.21 (10.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
+const VERSION = "1.22 (10.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
 
 // Pokémon- und Hot-Wheels-App laufen beide unter christoph8530-commits.github.io und teilen sich damit den Gerätespeicher.
 // Darum hat hier jeder Name die Vorsilbe „hw-“ (auch die Zwischenspeicher), sonst überschreiben sich die Apps gegenseitig.
@@ -590,6 +590,7 @@ for (const id of FELDER) $(id).addEventListener("change", () => { if (id === "s-
 
 // Leiste über der Sammlung: Zurück, was gerade gefiltert ist, und „Alle Autos“
 function naviLeiste() {
+  filterKnopf();
   const a = ansichtLesen(), zurueck = tiefe() > 1, gefiltert = !istStart({ ...a, tab: "sammlung" });
   const el = $("s-navi"); el.hidden = !zurueck && !gefiltert;
   if (el.hidden) return;
@@ -602,6 +603,16 @@ function naviLeiste() {
   if (zurueck) $("n-zurueck").onclick = () => history.back();
   if (gefiltert) $("n-alle").onclick = () => navigiere(() => ansichtSetzen(startAnsicht()));
 }
+
+// ---------- Bedienung am Handy: Filter zum Aufklappen, Knopf „nach oben“ ----------
+function filterKnopf() {
+  const n = [$("s-jahr").value, $("s-serie").value, $("s-doppelt").checked, $("s-wertvoll").checked, $("s-fehlend").checked].filter(Boolean).length, offen = $("s-werkzeug").classList.contains("offen");
+  $("s-filter-knopf").textContent = `Filter${n ? ` (${n})` : ""} ${offen ? "▴" : "▾"}`;
+  $("s-filter-knopf").setAttribute("aria-expanded", String(offen));
+}
+$("s-filter-knopf").addEventListener("click", () => { $("s-werkzeug").classList.toggle("offen"); filterKnopf(); });
+window.addEventListener("scroll", () => { $("nach-oben").hidden = scrollY < 900; }, { passive: true });
+$("nach-oben").addEventListener("click", () => scrollTo({ top: 0, behavior: "smooth" }));
 
 // ---------- Dialoge ----------
 document.querySelectorAll("dialog").forEach(d => {
