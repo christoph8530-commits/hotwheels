@@ -13,7 +13,7 @@ const eur = v => v == null || isNaN(v) ? "–" : zahl.format(v) + " €";
 const betrag = s => { const n = parseFloat(String(s || "").replace(/\s/g, "").replace("€", "").replace(",", ".")); return isNaN(n) ? null : Math.round(n * 100) / 100; };
 const DIESES_JAHR = new Date().getFullYear();
 const TEST = new URLSearchParams(location.search).has("test");
-const VERSION = "1.24 (10.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
+const VERSION = "1.25 (10.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
 
 // Pokémon- und Hot-Wheels-App laufen beide unter christoph8530-commits.github.io und teilen sich damit den Gerätespeicher.
 // Darum hat hier jeder Name die Vorsilbe „hw-“ (auch die Zwischenspeicher), sonst überschreiben sich die Apps gegenseitig.
@@ -333,17 +333,30 @@ function boxPlan() {
   boxen.forEach((b, i) => { b.nr = i + 1; b.titel = `Kiste ${i + 1} · ${b.titel}`; for (const f of b.faecher) for (const e of f.autos) ort.set(e.key, { box: b, fach: f }); });
   return { boxen, ort, gross };
 }
+// Autos aus Packungen nach Packung gruppieren (gleiche Serie und Toy-Nr. = eine Packung): [{name, autos}]
+function packungen(autos) {
+  const g = new Map();
+  for (const e of autos) {
+    const k = e.m ? `${e.m.s}|${e.m.toy || e.m.id}` : e.key;
+    if (!g.has(k)) g.set(k, { name: e.m ? `${IDX.serien[e.m.s].name} ${e.m.jahr}` : e.name, autos: [] });
+    g.get(k).autos.push(e);
+  }
+  return [...g.values()];
+}
 function lagerortHtml(key) {
   const o = boxPlan().ort.get(key);
-  return o ? `<div class="lagerort">📦 <strong>${esc(o.box.titel)}</strong> · ${o.fach.oben ? "flach oben drauf (Packung)" : `👜 Sack <strong>${esc(o.fach.name)}</strong>`}</div>` : "";
+  const pack = o?.fach.oben && packungen(o.fach.autos).find(p => p.autos.some(e => e.key === key));
+  return o ? `<div class="lagerort">📦 <strong>${esc(o.box.titel)}</strong> · ${o.fach.oben ? `flach oben drauf (Packung <strong>${esc(pack?.name || "")}</strong>)` : `👜 Sack <strong>${esc(o.fach.name)}</strong>`}</div>` : "";
 }
+const autoKnopf = e => `<button type="button" class="auto" ${e.m ? `data-modell="${esc(e.m.id)}"` : `data-frei="${esc(e.key)}"`}>${e.m?.nr ? `<span class="mono">#${esc(e.m.nr)}</span> ` : e.m?.snr ? `<span class="mono">${e.m.snr}/${IDX.serien[e.m.s].gesamt}</span> ` : ""}${esc(e.name)}${e.m?.farbe ? ` <span class="muted">· ${esc(e.m.farbe)}</span>` : ""}${e.anzahl > 1 ? ` ×${e.anzahl}` : ""}${e.lose && !e.verpackt ? " <span class=\"muted\">· lose</span>" : ""}</button>`;
 function zeigeBoxPlan() {
   const { boxen, gross } = boxPlan();
   const saecke = boxen.reduce((a, b) => a + b.faecher.filter(f => !f.oben).length, 0);
   $("bx-info").textContent = `${boxen.length} ${boxen.length === 1 ? "Kiste" : "Kisten"} à ca. ${gross} Autos (änderbar in den Einstellungen), ${saecke} Säcke – ein Sack je Serie. Säcke nicht zu voll machen, Karten darin stehend. Packungen liegen flach oben in der Kiste. Auto antippen: Details.`;
   $("bx-boxen").innerHTML = boxen.map(b => `<section class="box"><header><h3>📦 ${esc(b.titel)}</h3><span class="muted">${b.bereich ? esc(b.bereich) + " · " : ""}${b.stueck} / ${gross}</span></header>
-    ${b.faecher.map(f => `<div class="fach"><span class="fach-name">${f.oben ? "📚" : "👜"} ${esc(f.name)}${f.bereich ? ` <span class="muted">${esc(f.bereich)}</span>` : ""} <span class="muted">· ${stueckVon(f.autos)}</span></span>
-      ${f.autos.map(e => `<button type="button" class="auto" ${e.m ? `data-modell="${esc(e.m.id)}"` : `data-frei="${esc(e.key)}"`}>${e.m?.nr ? `<span class="mono">#${esc(e.m.nr)}</span> ` : e.m?.snr ? `<span class="mono">${e.m.snr}/${IDX.serien[e.m.s].gesamt}</span> ` : ""}${esc(e.name)}${e.m?.farbe ? ` <span class="muted">· ${esc(e.m.farbe)}</span>` : ""}${e.anzahl > 1 ? ` ×${e.anzahl}` : ""}${e.lose && !e.verpackt ? " <span class=\"muted\">· lose</span>" : ""}</button>`).join("")}</div>`).join("")}</section>`).join("")
+    ${b.faecher.map(f => f.oben ? `<div class="fach"><span class="fach-name">📚 Packungen – flach oben drauf <span class="muted">· ${packungen(f.autos).length} Packungen, ${stueckVon(f.autos)} Autos</span></span>
+      ${packungen(f.autos).map(p => `<div class="pack-gruppe"><span class="pack-name">📦 ${esc(p.name)}</span>${p.autos.map(autoKnopf).join("")}</div>`).join("")}</div>` : `<div class="fach"><span class="fach-name">${f.oben ? "📚" : "👜"} ${esc(f.name)}${f.bereich ? ` <span class="muted">${esc(f.bereich)}</span>` : ""} <span class="muted">· ${stueckVon(f.autos)}</span></span>
+      ${f.autos.map(autoKnopf).join("")}</div>`).join("")}</section>`).join("")
     || `<div class="leer">Noch keine Autos erfasst.</div>`;
   if (!$("dlg-box").open) $("dlg-box").showModal();
 }
@@ -364,7 +377,7 @@ function etikettenDrucken() {
     return `<div class="d-kiste"><div class="d-gross">${esc(nr)}</div><div class="d-unter">${esc(rest.join(" · "))}</div>
       ${b.bereich ? `<div class="d-zeile">${esc(b.bereich)}</div>` : ""}
       <div class="d-zeile">${b.stueck} Autos · ${saeckeDrin.length} ${saeckeDrin.length === 1 ? "Sack" : "Säcke"}</div>
-      <ul class="d-liste">${saeckeDrin.map(f => `<li>${esc(f.name)}</li>`).join("")}${packs ? `<li><em>+ ${stueckVon(packs.autos)} in Packungen (oben)</em></li>` : ""}</ul></div>`;
+      <ul class="d-liste">${saeckeDrin.map(f => `<li>${esc(f.name)}</li>`).join("")}</ul>${packs ? `<div class="d-zeile"><strong>Oben drauf: ${packungen(packs.autos).length} Packungen</strong></div><ul class="d-liste">${packungen(packs.autos).map(p => `<li>${esc(p.name)}</li>`).join("")}</ul>` : ""}</div>`;
   }).join("")}</div>`).join("");
   // auf einem angefangenen Etikettenbogen die schon benutzten Plätze frei lassen
   const frei = Math.min(23, Math.max(0, parseInt($("bx-d-frei").value, 10) || 0));
