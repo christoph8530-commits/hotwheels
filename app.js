@@ -13,7 +13,7 @@ const eur = v => v == null || isNaN(v) ? "–" : zahl.format(v) + " €";
 const betrag = s => { const n = parseFloat(String(s || "").replace(/\s/g, "").replace("€", "").replace(",", ".")); return isNaN(n) ? null : Math.round(n * 100) / 100; };
 const DIESES_JAHR = new Date().getFullYear();
 const TEST = new URLSearchParams(location.search).has("test");
-const VERSION = "1.26 (10.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
+const VERSION = "1.27 (11.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
 
 // Pokémon- und Hot-Wheels-App laufen beide unter christoph8530-commits.github.io und teilen sich damit den Gerätespeicher.
 // Darum hat hier jeder Name die Vorsilbe „hw-“ (auch die Zwischenspeicher), sonst überschreiben sich die Apps gegenseitig.
@@ -333,7 +333,7 @@ function boxPlan() {
     const stehend = faecher.filter(f => !f.oben);
     if (stehend.length) verteile("Sonderserien & Ältere", stehend);
   }
-  // Packungen liegen flach oben auf den stehenden Karten und brauchen keinen Platz in der Reihe:
+  // Packungen liegen zuoberst auf den Säcken und zählen nicht zu „Autos pro Kiste“:
   // auf die vorhandenen Kisten legen: höchstens 4 je Kiste, zuerst die Kiste mit der meisten Luft, bei Gleichstand die
   // hintere (Sonderserien). Eine eigene Kiste nur, wenn alle Kisten schon 4 Packungen tragen.
   const MAX_PACKS = 4;
@@ -368,7 +368,7 @@ const autoKnopf = e => `<button type="button" class="auto" ${e.m ? `data-modell=
 function zeigeBoxPlan() {
   const { boxen, gross } = boxPlan();
   const saecke = boxen.reduce((a, b) => a + b.faecher.filter(f => !f.oben).length, 0);
-  $("bx-info").textContent = `${boxen.length} ${boxen.length === 1 ? "Kiste" : "Kisten"} à ca. ${gross} Autos (änderbar in den Einstellungen), ${saecke} Säcke – ein Sack je Serie. Säcke nicht zu voll machen, Karten darin stehend. Packungen liegen flach oben in der Kiste. Auto antippen: Details.`;
+  $("bx-info").textContent = `${boxen.length} ${boxen.length === 1 ? "Kiste" : "Kisten"} à ca. ${gross} Autos (änderbar in den Einstellungen), ${saecke} Säcke – ein Sack je Serie. Säcke nicht zu voll machen. Packungen kommen zuoberst in die Kiste. Auto antippen: Details.`;
   $("bx-boxen").innerHTML = boxen.map(b => `<section class="box"><header><h3>📦 ${esc(b.titel)}</h3><span class="muted">${b.bereich ? esc(b.bereich) + " · " : ""}${b.stueck} / ${gross}${b.packs ? ` + ${b.packs} ${b.packs === 1 ? "Packung" : "Packungen"}` : ""}</span></header>
     ${b.faecher.map(f => f.oben ? `<div class="fach"><span class="fach-name">📚 Packungen – flach oben drauf <span class="muted">· ${packungen(f.autos).length} Packungen, ${stueckVon(f.autos)} Autos</span></span>
       ${packungen(f.autos).map(p => `<div class="pack-gruppe"><span class="pack-name">📦 ${esc(p.name)}</span>${p.autos.map(autoKnopf).join("")}</div>`).join("")}</div>` : `<div class="fach"><span class="fach-name">${f.oben ? "📚" : "👜"} ${esc(f.name)}${f.bereich ? ` <span class="muted">${esc(f.bereich)}</span>` : ""} <span class="muted">· ${stueckVon(f.autos)}</span></span>
