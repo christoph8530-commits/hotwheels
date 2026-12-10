@@ -13,7 +13,7 @@ const eur = v => v == null || isNaN(v) ? "–" : zahl.format(v) + " €";
 const betrag = s => { const n = parseFloat(String(s || "").replace(/\s/g, "").replace("€", "").replace(",", ".")); return isNaN(n) ? null : Math.round(n * 100) / 100; };
 const DIESES_JAHR = new Date().getFullYear();
 const TEST = new URLSearchParams(location.search).has("test");
-const VERSION = "1.23 (10.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
+const VERSION = "1.24 (10.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
 
 // Pokémon- und Hot-Wheels-App laufen beide unter christoph8530-commits.github.io und teilen sich damit den Gerätespeicher.
 // Darum hat hier jeder Name die Vorsilbe „hw-“ (auch die Zwischenspeicher), sonst überschreiben sich die Apps gegenseitig.
@@ -372,9 +372,18 @@ function etikettenDrucken() {
   const saeckeHtml = seiten(sackListe, 24).map(teil => `<div class="d-seite d-saecke">${teil.map(x => {
     if (!x) return `<div class="d-sack leer"></div>`;
     const name = ohneJahr(x.f.name), jahr = (x.f.name.match(/(\d{4})$/) || [])[1];
+    // Autos im Sack: so viele, wie gut lesbar draufpassen (ca. 6 Zeilen), sonst „+ N weitere“
+    const nummer = e => e.m?.nr ? `#${e.m.nr} ` : e.m?.snr ? `${e.m.snr}/${IDX.serien[e.m.s].gesamt} ` : "";
+    const namen = x.f.autos.map(e => e.name + (e.anzahl > 1 ? ` ×${e.anzahl}` : ""));
+    const zeilen = x.f.autos.length <= 5;   // wenige Autos: eines pro Zeile mit Nummer, sonst fortlaufend
+    let text = "", n = 0;
+    for (const t of namen) { const neu = text ? text + " · " + t : t; if (neu.length > 230 && n) break; text = neu; n++; }
+    if (n < namen.length) text += ` · + ${namen.length - n} weitere`;
+    const anz = stueckVon(x.f.autos);
     return `<div class="d-sack"><div class="d-name${name.length > 26 ? " lang" : ""}">${esc(name)}</div>
-      <div class="d-zeile">${[jahr, x.f.bereich].filter(Boolean).map(esc).join(" · ")}</div>
-      <div class="d-zeile klein">${stueckVon(x.f.autos)} ${stueckVon(x.f.autos) === 1 ? "Auto" : "Autos"} · ${esc(x.b.titel.split(" · ")[0])}</div></div>`;
+      <div class="d-zeile">${[jahr, x.f.bereich, `${anz} ${anz === 1 ? "Auto" : "Autos"}`, x.b.titel.split(" · ")[0]].filter(Boolean).map(esc).join(" · ")}</div>
+      ${zeilen ? `<div class="d-autos zeilen">${x.f.autos.map((e, i) => `<div>${esc(nummer(e) + namen[i])}</div>`).join("")}</div>`
+               : `<div class="d-autos">${esc(text)}</div>`}</div>`;
   }).join("")}</div>`).join("");
   $("druck").innerHTML = kistenHtml + saeckeHtml;
   $("dlg-box").close();

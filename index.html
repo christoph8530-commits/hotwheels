@@ -155,12 +155,15 @@ header { display: grid; gap: 6px; }
   .d-gross { font-family: var(--display); font-size: 48pt; font-weight: 800; line-height: 1; }
   .d-unter { font-family: var(--display); font-size: 18pt; font-weight: 800; line-height: 1.15; }
   .d-liste { margin: 3mm 0 0; padding-left: 4mm; columns: 2; column-gap: 6mm; font-size: 11pt; line-height: 1.35; }
-  .d-sack { border: 0.2mm dashed #ccc; padding: 3mm 5mm; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 1mm; box-sizing: border-box; }
+  .d-sack { border: 0.2mm dashed #ccc; padding: 2.5mm 4.5mm; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-start; gap: 0.8mm; box-sizing: border-box; }
   .d-sack.leer { border-color: transparent; }
-  .d-name { font-family: var(--display); font-size: 15pt; font-weight: 800; line-height: 1.1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .d-name.lang { font-size: 12pt; }
+  .d-name { font-family: var(--display); font-size: 13pt; font-weight: 800; line-height: 1.05; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .d-name.lang { font-size: 10.5pt; }
   .d-zeile { font-size: 11pt; line-height: 1.2; }
   .d-zeile.klein { font-size: 9.5pt; }
+  .d-sack .d-zeile { font-size: 8.5pt; font-weight: 700; }
+  .d-autos { font-size: 8pt; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+  .d-autos.zeilen { display: block; } .d-autos.zeilen div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 .box-dlg { width: min(760px, calc(100vw - 16px)); }
 .box { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--bg); display: grid; gap: 8px; }
