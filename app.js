@@ -13,7 +13,7 @@ const eur = v => v == null || isNaN(v) ? "–" : zahl.format(v) + " €";
 const betrag = s => { const n = parseFloat(String(s || "").replace(/\s/g, "").replace("€", "").replace(",", ".")); return isNaN(n) ? null : Math.round(n * 100) / 100; };
 const DIESES_JAHR = new Date().getFullYear();
 const TEST = new URLSearchParams(location.search).has("test");
-const VERSION = "1.25 (10.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
+const VERSION = "1.26 (10.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
 
 // Pokémon- und Hot-Wheels-App laufen beide unter christoph8530-commits.github.io und teilen sich damit den Gerätespeicher.
 // Darum hat hier jeder Name die Vorsilbe „hw-“ (auch die Zwischenspeicher), sonst überschreiben sich die Apps gegenseitig.
@@ -316,6 +316,7 @@ function boxPlan() {
     verteile(`${j} Mainline`, faecher, b => b.faecher.length > 1 ? `${ohneJahr(b.faecher[0])} bis ${ohneJahr(b.faecher.at(-1))}` : ohneJahr(b.faecher[0]));
   }
   const rest = inv.filter(e => !eigeneJahre.includes(mainlineJahr(e)));
+  let packAutos = [];
   if (rest.length) {
     const gruppen = new Map();   // Fach-Schlüssel → {name, autos, art}
     for (const e of rest) {
@@ -328,7 +329,22 @@ function boxPlan() {
     }
     const faecher = [...gruppen.values()].sort((a, b) => a.art - b.art || b.jahr - a.jahr || a.name.localeCompare(b.name));
     faecher.forEach(f => { f.autos.sort(sortNr); if (f.art === 1) f.bereich = nrBereich(f.autos); });
-    verteile("Sonderserien & Ältere", faecher);
+    packAutos = faecher.filter(f => f.oben).flatMap(f => f.autos);
+    const stehend = faecher.filter(f => !f.oben);
+    if (stehend.length) verteile("Sonderserien & Ältere", stehend);
+  }
+  // Packungen liegen flach oben auf den stehenden Karten und brauchen keinen Platz in der Reihe:
+  // auf die vorhandenen Kisten legen: höchstens 4 je Kiste, zuerst die Kiste mit der meisten Luft, bei Gleichstand die
+  // hintere (Sonderserien). Eine eigene Kiste nur, wenn alle Kisten schon 4 Packungen tragen.
+  const MAX_PACKS = 4;
+  for (const p of packungen(packAutos).sort((a, b) => stueckVon(b.autos) - stueckVon(a.autos))) {
+    const frei = boxen.filter(b => (b.packs || 0) < MAX_PACKS)
+      .sort((a, b) => a.stueck - b.stueck || boxen.indexOf(b) - boxen.indexOf(a));
+    let box = frei[0];
+    if (!box) { box = { titel: "Packungen", faecher: [], stueck: 0 }; boxen.push(box); }
+    let fach = box.faecher.find(f => f.oben);
+    if (!fach) { fach = { name: "Packungen – flach oben drauf", autos: [], art: 4, oben: true }; box.faecher.push(fach); }
+    fach.autos.push(...p.autos); box.packs = (box.packs || 0) + 1;
   }
   boxen.forEach((b, i) => { b.nr = i + 1; b.titel = `Kiste ${i + 1} · ${b.titel}`; for (const f of b.faecher) for (const e of f.autos) ort.set(e.key, { box: b, fach: f }); });
   return { boxen, ort, gross };
@@ -353,7 +369,7 @@ function zeigeBoxPlan() {
   const { boxen, gross } = boxPlan();
   const saecke = boxen.reduce((a, b) => a + b.faecher.filter(f => !f.oben).length, 0);
   $("bx-info").textContent = `${boxen.length} ${boxen.length === 1 ? "Kiste" : "Kisten"} à ca. ${gross} Autos (änderbar in den Einstellungen), ${saecke} Säcke – ein Sack je Serie. Säcke nicht zu voll machen, Karten darin stehend. Packungen liegen flach oben in der Kiste. Auto antippen: Details.`;
-  $("bx-boxen").innerHTML = boxen.map(b => `<section class="box"><header><h3>📦 ${esc(b.titel)}</h3><span class="muted">${b.bereich ? esc(b.bereich) + " · " : ""}${b.stueck} / ${gross}</span></header>
+  $("bx-boxen").innerHTML = boxen.map(b => `<section class="box"><header><h3>📦 ${esc(b.titel)}</h3><span class="muted">${b.bereich ? esc(b.bereich) + " · " : ""}${b.stueck} / ${gross}${b.packs ? ` + ${b.packs} ${b.packs === 1 ? "Packung" : "Packungen"}` : ""}</span></header>
     ${b.faecher.map(f => f.oben ? `<div class="fach"><span class="fach-name">📚 Packungen – flach oben drauf <span class="muted">· ${packungen(f.autos).length} Packungen, ${stueckVon(f.autos)} Autos</span></span>
       ${packungen(f.autos).map(p => `<div class="pack-gruppe"><span class="pack-name">📦 ${esc(p.name)}</span>${p.autos.map(autoKnopf).join("")}</div>`).join("")}</div>` : `<div class="fach"><span class="fach-name">${f.oben ? "📚" : "👜"} ${esc(f.name)}${f.bereich ? ` <span class="muted">${esc(f.bereich)}</span>` : ""} <span class="muted">· ${stueckVon(f.autos)}</span></span>
       ${f.autos.map(autoKnopf).join("")}</div>`).join("")}</section>`).join("")
