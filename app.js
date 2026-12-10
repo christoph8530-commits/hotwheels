@@ -13,7 +13,7 @@ const eur = v => v == null || isNaN(v) ? "–" : zahl.format(v) + " €";
 const betrag = s => { const n = parseFloat(String(s || "").replace(/\s/g, "").replace("€", "").replace(",", ".")); return isNaN(n) ? null : Math.round(n * 100) / 100; };
 const DIESES_JAHR = new Date().getFullYear();
 const TEST = new URLSearchParams(location.search).has("test");
-const VERSION = "1.20 (09.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
+const VERSION = "1.21 (10.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
 
 // Pokémon- und Hot-Wheels-App laufen beide unter christoph8530-commits.github.io und teilen sich damit den Gerätespeicher.
 // Darum hat hier jeder Name die Vorsilbe „hw-“ (auch die Zwischenspeicher), sonst überschreiben sich die Apps gegenseitig.
@@ -221,11 +221,11 @@ function bilanz() {
     <div><span class="label">Jahr ${jahr}</span><span class="wert">${jh} / ${jg}</span><small>${OPT.varianten ? "Modelle mit Farbvarianten" : "Modelle"}</small></div>
     <div><span class="label">Serien komplett</span><span class="wert">${komplett} / ${alleSerien}</span><small>in deinen Jahren</small></div>
     <button type="button" id="b-wertvoll" aria-label="Wertvolle Autos anzeigen"><span class="label">Wertvoll ›</span><span class="wert">${wv}</span><small>${wv ? `${th} TH · ${sth} Super TH${wv - th - sth > 0 ? ` · ${wv - th - sth} weitere` : ""}` : "antippen: welche fehlen"}</small></button>`;
-  $("b-wertvoll").onclick = () => {   // eigene wertvolle zeigen – oder, solange es keine gibt, die fehlenden der eigenen Jahre
+  $("b-wertvoll").onclick = () => navigiere(() => {   // eigene wertvolle zeigen – oder, solange es keine gibt, die fehlenden der eigenen Jahre
     $("suche").value = ""; $("s-wertvoll").checked = true; $("s-doppelt").checked = false;
     $("s-fehlend").checked = !wv; $("s-jahr").value = ""; fuelleSerien(); $("s-sort").value = "nr";
     alles(); zeigeTab("sammlung"); $("panel-sammlung").scrollIntoView({ block: "start" });
-  };
+  });
 }
 
 const nrZahl = m => parseInt(m?.nr, 10) || 999;
@@ -380,10 +380,7 @@ function meineAutos() {
 $("m-jahr").addEventListener("input", meineAutos);
 $("m-liste").addEventListener("click", e => {   // Serienkopf antippen: Checkliste der Serie in der Sammlung
   const b = e.target.closest("[data-serie-liste]"); if (!b) return;
-  const s = IDX.serien[Number(b.dataset.serieListe)];
-  $("suche").value = ""; $("s-jahr").value = String(s.jahr); fuelleSerien(); $("s-serie").value = String(s.i);
-  $("s-doppelt").checked = false; $("s-wertvoll").checked = false; $("s-fehlend").checked = true; $("s-sort").value = "nr";
-  alles(); zeigeTab("sammlung");
+  zeigeSerie(IDX.serien[Number(b.dataset.serieListe)]);
 });
 
 // Serien eines Jahres mit Fortschritt
@@ -440,10 +437,7 @@ $("r-meine").addEventListener("change", e => { merke("nur-meine", e.target.check
 $("r-jahre").addEventListener("click", e => { const b = e.target.closest("[data-jahr]"); if (b) { serienJahr = Number(b.dataset.jahr); serienJahrVonHand = true; serien(); } });
 ["r-serien", "r-weitere"].forEach(id => $(id).addEventListener("click", e => {   // Serie antippen: in der Sammlung als Checkliste zeigen
   const b = e.target.closest("[data-serie]"); if (!b) return;
-  const s = IDX.serien[Number(b.dataset.serie)];
-  $("suche").value = ""; $("s-jahr").value = String(s.jahr); fuelleSerien(); $("s-serie").value = String(s.i);
-  $("s-doppelt").checked = false; $("s-fehlend").checked = true; $("s-sort").value = "nr";
-  alles(); zeigeTab("sammlung");
+  zeigeSerie(IDX.serien[Number(b.dataset.serie)]);
 }));
 
 function fehlliste() {
@@ -491,18 +485,17 @@ function verlauf() {
 }
 
 // ---------- Tabs, Filter ----------
-function zeigeTab(name) {
+function zeigeTab(name, nachOben = true) {
   if (!["sammlung", "meine", "serien", "fehlliste", "verlauf"].includes(name)) name = "sammlung";
   tab = name;
   document.querySelectorAll("[data-tab]").forEach(b => { b.setAttribute("aria-selected", b.dataset.tab === name); b.tabIndex = b.dataset.tab === name ? 0 : -1; });
   document.querySelectorAll(".panel").forEach(p => { p.hidden = p.id !== "panel-" + name; });
-  if (location.hash.slice(1) !== name) history.replaceState(null, "", location.search + "#" + name);
-  const p = $("panel-" + name); if (p.getBoundingClientRect().top < 0) p.scrollIntoView();
+  const p = $("panel-" + name); if (nachOben && p.getBoundingClientRect().top < 0) p.scrollIntoView();
 }
-document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) zeigeTab(b.dataset.tab); });
+document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b && b.dataset.tab !== tab) navigiere(() => zeigeTab(b.dataset.tab)); });
 let suchZeit;
 $("suche").addEventListener("input", () => {
-  if (!["sammlung", "fehlliste"].includes(tab)) zeigeTab("sammlung");
+  if (!["sammlung", "fehlliste"].includes(tab)) navigiere(() => zeigeTab("sammlung"));
   clearTimeout(suchZeit); suchZeit = setTimeout(alles, 150);
 });
 function fuelleJahre() {
@@ -527,6 +520,88 @@ function fuelleSerien() {
 $("s-jahr").addEventListener("input", () => { fuelleSerien(); alles(); });
 ["s-serie", "s-sort", "s-doppelt", "s-wertvoll", "s-fehlend", "f-jahr"].forEach(id => $(id).addEventListener("input", alles));
 $("s-fehlend").addEventListener("change", e => { merke("fehlende-zeigen", e.target.checked ? "1" : ""); if (e.target.checked && !$("s-jahr").value) { $("s-jahr").value = String(meineJahre()[0]); fuelleSerien(); alles(); } });
+
+// ---------- Navigation: Zurück-Taste am Handy und im Browser ----------
+// Jeder Wechsel von Tab oder Serie und jedes Fenster bekommt einen Eintrag im Verlauf. „Zurück“ schließt zuerst
+// das oberste Fenster, dann kommt die vorige Ansicht (mit Scroll-Position). Ganz am Anfang beendet erst ein
+// zweites „Zurück“ die App – vorher geht es zur Startansicht.
+const FELDER = ["suche", "s-jahr", "s-serie", "s-sort", "s-doppelt", "s-wertvoll", "s-fehlend"];
+function ansichtLesen() {
+  const a = { tab, y: Math.round(scrollY) };
+  for (const id of FELDER) a[id] = $(id).type === "checkbox" ? $(id).checked : $(id).value;
+  return a;
+}
+function ansichtSetzen(a) {
+  for (const id of FELDER) if (id !== "s-serie") { if ($(id).type === "checkbox") $(id).checked = !!a[id]; else $(id).value = a[id] ?? ""; }
+  fuelleSerien(); $("s-serie").value = a["s-serie"] ?? "";
+  zeigeTab(a.tab, false); alles();
+  requestAnimationFrame(() => scrollTo(0, a.y || 0));
+}
+const tiefe = () => history.state?.tiefe || 0;
+const adresse = () => location.search + "#" + tab;
+function merkeAnsicht() { history.replaceState({ ...(history.state || {}), ansicht: ansichtLesen() }, "", adresse()); }
+function neueAnsicht() { history.pushState({ ansicht: ansichtLesen(), tiefe: tiefe() + 1 }, "", adresse()); naviLeiste(); }
+// Ansicht wechseln: jetzige merken (mit Scroll-Position), ändern, neuen Eintrag anlegen
+function navigiere(aenderung) { merkeAnsicht(); aenderung(); neueAnsicht(); }
+const istStart = a => a.tab === "sammlung" && !a.suche && !a["s-jahr"] && !a["s-serie"] && !a["s-doppelt"] && !a["s-wertvoll"];
+const startAnsicht = () => ({ tab: "sammlung", suche: "", "s-jahr": "", "s-serie": "", "s-sort": "nr", "s-doppelt": false, "s-wertvoll": false, "s-fehlend": $("s-fehlend").checked, y: 0 });
+
+// Fenster: beim Öffnen ein Eintrag, beim Schließen (Knopf, Esc, Tippen daneben) wieder weg
+const offeneFenster = [];
+// gerade geschlossene Fenster sofort austragen (das „close“-Ereignis kommt erst etwas später)
+const aufraeumen = () => { for (let i = offeneFenster.length - 1; i >= 0; i--) if (!offeneFenster[i].open) offeneFenster.splice(i, 1); };
+const zeigeModal = HTMLDialogElement.prototype.showModal;
+HTMLDialogElement.prototype.showModal = function () {
+  zeigeModal.call(this);
+  aufraeumen();
+  if (!offeneFenster.includes(this)) offeneFenster.push(this);
+  const st = history.state || {}, n = offeneFenster.length;
+  // gerade ein Fenster zu und gleich das nächste auf (z. B. Details → Hinzufügen): Eintrag weiterverwenden
+  if (st.dlg && st.dlg >= n) history.replaceState({ ...st, dlg: n }, "");
+  else history.pushState({ ansicht: ansichtLesen(), dlg: n, tiefe: tiefe() + 1 }, "", adresse());
+};
+let stillZurueck = false;
+document.querySelectorAll("dialog").forEach(d => d.addEventListener("close", () => {
+  const i = offeneFenster.indexOf(d); if (i >= 0) offeneFenster.splice(i, 1);
+  setTimeout(() => {   // erst nach dem Klick prüfen – vielleicht öffnet er gleich das nächste Fenster
+    const st = history.state || {};
+    if (st.dlg && st.dlg > offeneFenster.length) { stillZurueck = true; history.back(); }
+  }, 0);
+}));
+window.addEventListener("popstate", e => {
+  if (stillZurueck) { stillZurueck = false; return; }
+  const st = e.state || {};
+  aufraeumen();
+  if (offeneFenster.length > (st.dlg || 0)) { offeneFenster.at(-1).close(); return; }   // oberstes Fenster zu
+  if (st.dlg && offeneFenster.length < st.dlg) { history.back(); return; }              // Eintrag eines längst geschlossenen Fensters
+  if (st.wurzel) {
+    if (!istStart(ansichtLesen())) {   // erst zur Startansicht, dann beenden
+      ansichtSetzen(startAnsicht()); history.pushState({ ansicht: ansichtLesen(), tiefe: 1 }, "", adresse()); naviLeiste();
+    } else toast("Zum Beenden nochmal „Zurück“");
+    return;
+  }
+  if (st.ansicht) ansichtSetzen(st.ansicht);
+  naviLeiste();
+});
+let scrollZeit;
+window.addEventListener("scroll", () => { clearTimeout(scrollZeit); scrollZeit = setTimeout(() => { if (!offeneFenster.length && !history.state?.dlg) merkeAnsicht(); }, 250); }, { passive: true });
+// Jahr oder Serie gewählt: neuer Eintrag; sonstige Filter: nur die jetzige Ansicht aktualisieren
+for (const id of FELDER) $(id).addEventListener("change", () => { if (id === "s-jahr" || id === "s-serie") neueAnsicht(); else { merkeAnsicht(); naviLeiste(); } });
+
+// Leiste über der Sammlung: Zurück, was gerade gefiltert ist, und „Alle Autos“
+function naviLeiste() {
+  const a = ansichtLesen(), zurueck = tiefe() > 1, gefiltert = !istStart({ ...a, tab: "sammlung" });
+  const el = $("s-navi"); el.hidden = !zurueck && !gefiltert;
+  if (el.hidden) return;
+  const s = a["s-serie"] !== "" ? IDX?.serien[Number(a["s-serie"])] : null;
+  const was = [a.suche && `Suche „${a.suche}“`, s ? `${s.name} ${s.jahr}` : a["s-jahr"] && `Jahr ${a["s-jahr"]}`,
+    a["s-wertvoll"] && "Wertvolle", a["s-doppelt"] && "Doppelte"].filter(Boolean).join(" · ");
+  el.innerHTML = `${zurueck ? `<button type="button" class="knopf" id="n-zurueck">‹ Zurück</button>` : ""}
+    <span class="navi-was">${esc(was)}</span>
+    ${gefiltert ? `<button type="button" class="knopf" id="n-alle">✕ Alle Autos</button>` : ""}`;
+  if (zurueck) $("n-zurueck").onclick = () => history.back();
+  if (gefiltert) $("n-alle").onclick = () => navigiere(() => ansichtSetzen(startAnsicht()));
+}
 
 // ---------- Dialoge ----------
 document.querySelectorAll("dialog").forEach(d => {
@@ -597,11 +672,16 @@ function markiereKandidat() { document.querySelectorAll("[data-kandidat]").forEa
 // Knopf „Checkliste der Serie“ (beim Hinzufügen und in den Details): Sammlung auf diese Serie stellen, fehlende zeigen
 function zeigeCheckliste(e) {
   const b = e.target.closest("[data-checkliste]"); if (!b) return;
-  const si = IDX.serien[Number(b.dataset.checkliste)];
   for (const d of ["dlg-neu", "dlg-karte"]) if ($(d).open) $(d).close();
-  $("suche").value = ""; $("s-jahr").value = String(si.jahr); fuelleSerien(); $("s-serie").value = String(si.i);
-  $("s-doppelt").checked = false; $("s-wertvoll").checked = false; $("s-fehlend").checked = true; $("s-sort").value = "nr";
-  alles(); zeigeTab("sammlung"); $("panel-sammlung").scrollIntoView({ block: "start" });
+  zeigeSerie(IDX.serien[Number(b.dataset.checkliste)]);
+}
+// eine Serie als Checkliste in der Sammlung zeigen (mit Eintrag im Verlauf – „Zurück“ führt hierher zurück)
+function zeigeSerie(s) {
+  navigiere(() => {
+    $("suche").value = ""; $("s-jahr").value = String(s.jahr); fuelleSerien(); $("s-serie").value = String(s.i);
+    $("s-doppelt").checked = false; $("s-wertvoll").checked = false; $("s-fehlend").checked = true; $("s-sort").value = "nr";
+    alles(); zeigeTab("sammlung"); $("panel-sammlung").scrollIntoView({ block: "start" });
+  });
 }
 $("n-besitz").addEventListener("click", zeigeCheckliste);
 $("k-info").addEventListener("click", zeigeCheckliste);
@@ -1013,7 +1093,7 @@ document.addEventListener("visibilitychange", async () => {
 async function start() {
   if (TEST) {
     speicher = new TestSpeicher("../");
-    window.testSpeicher = speicher; window.testHaken = haken;   // für Tests am PC
+    window.testSpeicher = speicher; window.testHaken = haken; window.testFenster = offeneFenster;   // für Tests am PC
     EINST.gemini = EINST.gemini || "test";
   }
   // Verzeichnis: mitgeliefert, oder eine neuere Fassung, die die App schon einmal aus dem Repo geholt hat
@@ -1027,6 +1107,9 @@ async function start() {
   $("s-fehlend").checked = lies("fehlende-zeigen") === "1";
   zeigeTab(location.hash.slice(1));
   alles();
+  // Verlauf: unten die „Wurzel“ (fängt das letzte Zurück ab), darüber die Startansicht
+  history.replaceState({ ansicht: ansichtLesen(), tiefe: 0, wurzel: true }, "", adresse());
+  history.pushState({ ansicht: ansichtLesen(), tiefe: 1 }, "", adresse()); naviLeiste();
   await verbinde();
   neuesVerzeichnis();
   if (TEST) status("Testmodus: Daten vom PC, Änderungen nur im Arbeitsspeicher.", "ok");
@@ -1038,5 +1121,4 @@ async function start() {
     }).catch(() => {});
   }
 }
-window.addEventListener("hashchange", () => zeigeTab(location.hash.slice(1)));
 start();
