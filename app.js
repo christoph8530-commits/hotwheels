@@ -13,7 +13,7 @@ const eur = v => v == null || isNaN(v) ? "–" : zahl.format(v) + " €";
 const betrag = s => { const n = parseFloat(String(s || "").replace(/\s/g, "").replace("€", "").replace(",", ".")); return isNaN(n) ? null : Math.round(n * 100) / 100; };
 const DIESES_JAHR = new Date().getFullYear();
 const TEST = new URLSearchParams(location.search).has("test");
-const VERSION = "1.22 (10.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
+const VERSION = "1.23 (10.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
 
 // Pokémon- und Hot-Wheels-App laufen beide unter christoph8530-commits.github.io und teilen sich damit den Gerätespeicher.
 // Darum hat hier jeder Name die Vorsilbe „hw-“ (auch die Zwischenspeicher), sonst überschreiben sich die Apps gegenseitig.
@@ -349,6 +349,40 @@ function zeigeBoxPlan() {
 }
 $("box-knopf").addEventListener("click", zeigeBoxPlan);
 $("bx-boxen").addEventListener("click", e => { const b = e.target.closest("[data-modell],[data-frei]"); if (!b) return; $("dlg-box").close(); });
+
+// ---------- Etiketten drucken: Kistenschilder (4 je A4, je A6) und Sack-Etiketten (24 je A4, 70 × 37 mm, z. B. Avery Zweckform 3474) ----------
+function etikettenDrucken() {
+  const { boxen } = boxPlan();
+  const ohneJahr = n => n.replace(/\s+\d{4}$/, "");
+  const kisten = $("bx-d-kisten").checked ? boxen : [];
+  const saecke = $("bx-d-saecke").checked ? boxen.flatMap(b => b.faecher.filter(f => !f.oben).map(f => ({ f, b }))) : [];
+  if (!kisten.length && !saecke.length) { toast("Nichts ausgewählt"); return; }
+  const seiten = (liste, n) => { const out = []; for (let i = 0; i < liste.length; i += n) out.push(liste.slice(i, i + n)); return out; };
+  const kistenHtml = seiten(kisten, 4).map(teil => `<div class="d-seite d-kisten">${teil.map(b => {
+    const [nr, ...rest] = b.titel.split(" · ");
+    const saeckeDrin = b.faecher.filter(f => !f.oben), packs = b.faecher.find(f => f.oben);
+    return `<div class="d-kiste"><div class="d-gross">${esc(nr)}</div><div class="d-unter">${esc(rest.join(" · "))}</div>
+      ${b.bereich ? `<div class="d-zeile">${esc(b.bereich)}</div>` : ""}
+      <div class="d-zeile">${b.stueck} Autos · ${saeckeDrin.length} ${saeckeDrin.length === 1 ? "Sack" : "Säcke"}</div>
+      <ul class="d-liste">${saeckeDrin.map(f => `<li>${esc(f.name)}</li>`).join("")}${packs ? `<li><em>+ ${stueckVon(packs.autos)} in Packungen (oben)</em></li>` : ""}</ul></div>`;
+  }).join("")}</div>`).join("");
+  // auf einem angefangenen Etikettenbogen die schon benutzten Plätze frei lassen
+  const frei = Math.min(23, Math.max(0, parseInt($("bx-d-frei").value, 10) || 0));
+  const sackListe = [...Array(saecke.length ? frei : 0).fill(null), ...saecke];
+  const saeckeHtml = seiten(sackListe, 24).map(teil => `<div class="d-seite d-saecke">${teil.map(x => {
+    if (!x) return `<div class="d-sack leer"></div>`;
+    const name = ohneJahr(x.f.name), jahr = (x.f.name.match(/(\d{4})$/) || [])[1];
+    return `<div class="d-sack"><div class="d-name${name.length > 26 ? " lang" : ""}">${esc(name)}</div>
+      <div class="d-zeile">${[jahr, x.f.bereich].filter(Boolean).map(esc).join(" · ")}</div>
+      <div class="d-zeile klein">${stueckVon(x.f.autos)} ${stueckVon(x.f.autos) === 1 ? "Auto" : "Autos"} · ${esc(x.b.titel.split(" · ")[0])}</div></div>`;
+  }).join("")}</div>`).join("");
+  $("druck").innerHTML = kistenHtml + saeckeHtml;
+  $("dlg-box").close();
+  document.body.classList.add("drucken");
+  setTimeout(() => window.print(), 100);   // erst nach dem Schließen des Fensters drucken
+}
+window.addEventListener("afterprint", () => { document.body.classList.remove("drucken"); $("druck").innerHTML = ""; });
+$("bx-drucken").addEventListener("click", etikettenDrucken);
 
 // Alle eigenen Autos, unabhängig von Suche und Filtern: nach Jahr (neueste zuerst) und Serie gruppiert
 function meineAutos() {

@@ -136,6 +136,32 @@ header { display: grid; gap: 6px; }
 
 .r-gruppe { font-size: 1rem; font-weight: 800; margin: 6px 0 0; }
 .m-jahr { display: grid; gap: 14px; }
+.druck-wahl summary { list-style: none; display: inline-flex; cursor: pointer; }
+.druck-wahl summary::-webkit-details-marker { display: none; }
+.druck-optionen { display: grid; gap: 8px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.druck-optionen input[type=number] { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
+#druck { display: none; }
+@media print {
+  @page { size: A4; margin: 0; }
+  body.drucken > :not(#druck) { display: none !important; }
+  body.drucken { background: #fff !important; color: #000; margin: 0; }
+  body.drucken #druck { display: block; }
+  #druck * { color: #000; }
+  .d-seite { width: 210mm; height: 296mm; overflow: hidden; display: grid; break-after: page; page-break-after: always; box-sizing: border-box; }
+  .d-seite:last-child { break-after: auto; page-break-after: auto; }
+  .d-kisten { grid-template-columns: 105mm 105mm; grid-template-rows: 148mm 148mm; }
+  .d-saecke { grid-template-columns: repeat(3, 70mm); grid-template-rows: repeat(8, 37mm); padding-top: 0.5mm; }
+  .d-kiste { border: 0.2mm dashed #aaa; padding: 10mm 11mm; overflow: hidden; display: flex; flex-direction: column; gap: 1.5mm; box-sizing: border-box; }
+  .d-gross { font-family: var(--display); font-size: 48pt; font-weight: 800; line-height: 1; }
+  .d-unter { font-family: var(--display); font-size: 18pt; font-weight: 800; line-height: 1.15; }
+  .d-liste { margin: 3mm 0 0; padding-left: 4mm; columns: 2; column-gap: 6mm; font-size: 11pt; line-height: 1.35; }
+  .d-sack { border: 0.2mm dashed #ccc; padding: 3mm 5mm; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 1mm; box-sizing: border-box; }
+  .d-sack.leer { border-color: transparent; }
+  .d-name { font-family: var(--display); font-size: 15pt; font-weight: 800; line-height: 1.1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .d-name.lang { font-size: 12pt; }
+  .d-zeile { font-size: 11pt; line-height: 1.2; }
+  .d-zeile.klein { font-size: 9.5pt; }
+}
 .box-dlg { width: min(760px, calc(100vw - 16px)); }
 .box { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--bg); display: grid; gap: 8px; }
 .box header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
@@ -292,6 +318,7 @@ dialog::backdrop { background: rgb(8 10 16 / 0.7); }
   <p class="quelle" id="quelle">Modelldaten und Bilder: <a href="https://hotwheels.fandom.com" target="_blank" rel="noopener">Hot Wheels Wiki</a> (CC BY-SA).</p>
 </div>
 
+<div id="druck" aria-hidden="true"></div>
 <button type="button" class="nach-oben" id="nach-oben" hidden aria-label="Nach oben">↑</button>
 <div class="fabs"><button type="button" class="fab zweit" id="fab-pruefen" hidden aria-hidden="true">Prüfen</button><button type="button" class="fab" id="fab" hidden>＋ Auto</button></div>
 <div class="toast" id="toast" role="status" hidden></div>
@@ -343,6 +370,16 @@ dialog::backdrop { background: rgb(8 10 16 / 0.7); }
   <div class="dlg">
     <div class="dlg-kopf"><h2 id="bx-titel">Kisten & Säcke</h2><button type="button" class="zu" data-zu>Schließen</button></div>
     <p class="muted" id="bx-info"></p>
+    <details class="druck-wahl">
+      <summary class="knopf voll">🖨 Etiketten drucken</summary>
+      <div class="druck-optionen">
+        <label class="check"><input id="bx-d-kisten" type="checkbox" checked> Kistenschilder (4 pro A4-Blatt)</label>
+        <label class="check"><input id="bx-d-saecke" type="checkbox" checked> Sack-Etiketten (24 pro Blatt, 70 × 37 mm, z. B. Avery Zweckform 3474)</label>
+        <label class="check">Auf dem ersten Etikettenbogen schon benutzt: <input id="bx-d-frei" type="number" min="0" max="23" value="0" inputmode="numeric" style="width:4.5em"></label>
+        <span class="muted" style="font-size:0.88rem">Im Druckfenster „Tatsächliche Größe“ bzw. 100 % wählen, Ränder: keine. Auf normalem Papier zeigen die grauen Linien, wo du schneidest.</span>
+        <button type="button" class="knopf voll" id="bx-drucken" style="justify-self:start">Drucken</button>
+      </div>
+    </details>
     <div id="bx-boxen" style="display:grid;gap:16px"></div>
   </div>
 </dialog>
