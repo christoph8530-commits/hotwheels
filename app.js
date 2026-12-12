@@ -13,7 +13,7 @@ const eur = v => v == null || isNaN(v) ? "–" : zahl.format(v) + " €";
 const betrag = s => { const n = parseFloat(String(s || "").replace(/\s/g, "").replace("€", "").replace(",", ".")); return isNaN(n) ? null : Math.round(n * 100) / 100; };
 const DIESES_JAHR = new Date().getFullYear();
 const TEST = new URLSearchParams(location.search).has("test");
-const VERSION = "1.27 (11.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
+const VERSION = "1.28 (12.12.2026)";      // in den Einstellungen sichtbar – hilft beim Prüfen, ob die neue Fassung geladen ist
 
 // Pokémon- und Hot-Wheels-App laufen beide unter christoph8530-commits.github.io und teilen sich damit den Gerätespeicher.
 // Darum hat hier jeder Name die Vorsilbe „hw-“ (auch die Zwischenspeicher), sonst überschreiben sich die Apps gegenseitig.
@@ -214,12 +214,15 @@ function bilanz() {
   for (const s of gezaehlteSerien(jahr)) { const st = serieStand(s.i); jh += st.hat; jg += st.gesamt; }
   let komplett = 0, alleSerien = 0;
   for (const j of meineJahre()) for (const s of gezaehlteSerien(j)) { const st = serieStand(s.i); alleSerien++; if (st.gesamt && st.hat === st.gesamt) komplett++; }
+  // komplette Premium- und Sonderserien (alle Jahre) zusätzlich nennen, solange sie nicht ohnehin mitgezählt werden
+  const sonderKomplett = OPT.sonder ? 0 : [...new Set(inv.filter(e => e.m && IDX.serien[e.m.s].sonder).map(e => e.m.s))]
+    .filter(si => { const st = serieStand(si); return st.gesamt && st.hat === st.gesamt; }).length;
   const th = inv.filter(e => e.m?.marken?.includes("TH")).length, sth = inv.filter(e => e.m?.marken?.includes("STH")).length;
   const wv = inv.filter(e => wertvoll(e.m)).length;
   $("bilanz").innerHTML = `
     <div><span class="label">Autos</span><span class="wert">${stueck}</span><small>${inv.length} verschiedene</small></div>
     <div><span class="label">Jahr ${jahr}</span><span class="wert">${jh} / ${jg}</span><small>${OPT.varianten ? "Modelle mit Farbvarianten" : "Modelle"}</small></div>
-    <div><span class="label">Serien komplett</span><span class="wert">${komplett} / ${alleSerien}</span><small>in deinen Jahren</small></div>
+    <div><span class="label">Serien komplett</span><span class="wert">${komplett} / ${alleSerien}</span><small>in deinen Jahren${sonderKomplett ? ` · + ${sonderKomplett} ${sonderKomplett === 1 ? "Sonderserie" : "Sonderserien"} komplett` : ""}</small></div>
     <button type="button" id="b-wertvoll" aria-label="Wertvolle Autos anzeigen"><span class="label">Wertvoll ›</span><span class="wert">${wv}</span><small>${wv ? `${th} TH · ${sth} Super TH${wv - th - sth > 0 ? ` · ${wv - th - sth} weitere` : ""}` : "antippen: welche fehlen"}</small></button>`;
   $("b-wertvoll").onclick = () => navigiere(() => {   // eigene wertvolle zeigen – oder, solange es keine gibt, die fehlenden der eigenen Jahre
     $("suche").value = ""; $("s-wertvoll").checked = true; $("s-doppelt").checked = false;
